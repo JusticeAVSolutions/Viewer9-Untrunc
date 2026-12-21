@@ -25,6 +25,8 @@ SCRIPT_SHA=$(sha256sum < "$0" | cut -d' ' -f1)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
 WORK=${2:-$(mktemp -d)}
 mkdir -p "$WORK" && cd "$WORK"
+# A Unix-style path from here on: MSYS2's gpg cannot use a Windows one (D:\a\_temp) as GNUPGHOME.
+WORK=$(pwd)
 echo "work dir: $WORK"
 TOOLCHAIN=$(pacman -Q $TOOLCHAIN_PKGS)
 echo "toolchain:"; echo "$TOOLCHAIN" | sed 's/^/  /'
@@ -43,7 +45,7 @@ echo "$FF_SHA256  $FF.tar.xz" | sha256sum -c --quiet
 export GNUPGHOME="$WORK/gnupg"; mkdir -p "$GNUPGHOME"
 # gpg starts an agent that outlives the script and holds its output open, so a caller waiting on it never returns.
 trap 'gpgconf --kill gpg-agent 2>/dev/null || true' EXIT
-gpg -q --import ffmpeg-devel.asc 2>/dev/null || { echo "could not import the FFmpeg keys from ffmpeg-devel.asc" >&2; exit 1; }
+gpg -q --import ffmpeg-devel.asc || { echo "could not import the FFmpeg keys from ffmpeg-devel.asc" >&2; exit 1; }
 # Status output captured whole, then searched: a grep -q in a pipe can stop gpg mid-write, which pipefail would report
 # as a bad signature.
 SIG=$(gpg --status-fd 1 --verify $FF.tar.xz.asc $FF.tar.xz 2>/dev/null || true)

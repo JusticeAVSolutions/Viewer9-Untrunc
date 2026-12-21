@@ -12,15 +12,18 @@ pinned in its own `tools/untrunc/untrunc.props`, so the binary is never committe
 | FFmpeg | the official release tarball from ffmpeg.org, checked against its SHA-256 and the FFmpeg release signing key, configured with only the decoders, demuxers and file protocol untrunc needs and no GPL parts, so it is LGPL-2.1-or-later |
 | Result | one `untrunc.exe`, FFmpeg linked in statically, needing only DLLs every Windows 10 and 11 has |
 
-The pins are at the top of [`build-untrunc.sh`](build-untrunc.sh).
+The pins are at the top of [`build-untrunc.sh`](build-untrunc.sh). The two license files here ship with every
+release; Viewer 9 ships its own copies beside the exe.
 
 ## Releases
 
 [`.github/workflows/build.yml`](.github/workflows/build.yml) runs the script on a clean Windows runner with MSYS2.
 Running it by hand builds and keeps the result as a workflow artifact. Pushing a tag builds and publishes a release
-under that tag with three files:
+under that tag with these files:
 
 - `untrunc.exe`
+- `untrunc-LICENSE.txt`: untrunc's license, GPL-2.0
+- `untrunc-FFmpeg-LICENSE.txt`: FFmpeg's license, LGPL-2.1-or-later, with JAVS's written offer for the source
 - `SHA256SUMS.txt`
 - `BUILD-INFO.txt`: the untrunc commit, FFmpeg tarball, script hash and toolchain package versions it was built with
 
@@ -39,7 +42,10 @@ are part of the exe.
 
 ## Moving to a newer untrunc or FFmpeg
 
-Change the pins at the top of `build-untrunc.sh` (`UNTRUNC_COMMIT`, `FF_VER`, `FF_SHA256`), run the workflow by hand,
-test the artifact with Viewer 9's Media Repair, then tag. untrunc's README warns that FFmpeg releases after 9.1 can
-change an internal structure it relies on (`src/ff_internal.h`), so move FFmpeg past 9.1 only with an untrunc commit
-that supports it.
+Change the pins at the top of `build-untrunc.sh` (`UNTRUNC_COMMIT`, `FF_VER`, `FF_SHA256`) and the versions in
+`untrunc-FFmpeg-LICENSE.txt`, run the workflow by hand to check it builds, then push a new tag. Test the released
+`untrunc.exe` itself, not the earlier artifact: each run installs the current MSYS2 toolchain, so the tag's build can
+differ from it. Viewer 9's `tools/untrunc/README.md` says how to test it with Media Repair and pin it.
+
+untrunc's README warns that FFmpeg releases after 9.1 can change an internal structure it relies on
+(`src/ff_internal.h`), so move FFmpeg past 9.1 only with an untrunc commit that supports it.

@@ -1,5 +1,5 @@
 # Builds untrunc.exe with build-untrunc.sh on a clean Windows runner. Run by hand to test a change; push a tag to
-# build and publish a release with untrunc.exe, SHA256SUMS.txt and BUILD-INFO.txt.
+# build and publish a release with untrunc.exe, its two license files, SHA256SUMS.txt and BUILD-INFO.txt.
 # The build runs third-party build scripts (untrunc's Makefile, FFmpeg's configure), so it has a read-only token;
 # only the release job, which runs nothing but gh, can write.
 name: Build untrunc
@@ -28,7 +28,9 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
       - name: Build
         shell: msys2 {0}
-        run: bash build-untrunc.sh out "$RUNNER_TEMP/work"
+        run: |
+          bash build-untrunc.sh out "$RUNNER_TEMP/work"
+          cp untrunc-LICENSE.txt untrunc-FFmpeg-LICENSE.txt out/
       - name: Check it runs and is one file
         shell: msys2 {0}
         run: |
@@ -67,7 +69,8 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
             echo
-            echo "untrunc is GPL-2.0 (https://github.com/anthwlock/untrunc). FFmpeg is linked in, configured without GPL parts, so it is LGPL-2.1-or-later. The source is the untrunc commit and FFmpeg tarball above, built by \`build-untrunc.sh\`."
+            echo "untrunc is GPL-2.0 (https://github.com/anthwlock/untrunc). FFmpeg is linked in, configured without GPL parts, so it is LGPL-2.1-or-later. The source is the untrunc commit and FFmpeg tarball above, built by \`build-untrunc.sh\`. \`untrunc-LICENSE.txt\` and \`untrunc-FFmpeg-LICENSE.txt\` (with JAVS's written offer for the source) come with it."
           } > notes.md
-          gh release create "$TAG" out/untrunc.exe out/SHA256SUMS.txt out/BUILD-INFO.txt \
+          gh release create "$TAG" out/untrunc.exe out/untrunc-LICENSE.txt out/untrunc-FFmpeg-LICENSE.txt \
+            out/SHA256SUMS.txt out/BUILD-INFO.txt \
             --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md

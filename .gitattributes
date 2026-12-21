@@ -1,0 +1,4 @@
+* text=auto
+# MSYS2 bash does not accept CRLF.
+*.sh text eol=lf
+*.yml text eol=lf

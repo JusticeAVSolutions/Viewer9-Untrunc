@@ -1,0 +1,45 @@
+# untrunc for JAVS Viewer 9
+
+Builds the `untrunc.exe` that JAVS Viewer 9's Media Repair uses to rebuild the index of a recording that was cut off
+before it was finished. Viewer 9 downloads the exe from this repository's releases and checks it against the SHA-256
+pinned in its own `tools/untrunc/untrunc.props`, so the binary is never committed to Viewer 9's history.
+
+## What is built
+
+| | |
+|---|---|
+| untrunc | [anthwlock/untrunc](https://github.com/anthwlock/untrunc) at a pinned commit (GPL-2.0) |
+| FFmpeg | the official release tarball from ffmpeg.org, checked against its SHA-256 and the FFmpeg release signing key, configured with only the decoders, demuxers and file protocol untrunc needs and no GPL parts, so it is LGPL-2.1-or-later |
+| Result | one `untrunc.exe`, FFmpeg linked in statically, needing only DLLs every Windows 10 and 11 has |
+
+The pins are at the top of [`build-untrunc.sh`](build-untrunc.sh).
+
+## Releases
+
+[`.github/workflows/build.yml`](.github/workflows/build.yml) runs the script on a clean Windows runner with MSYS2.
+Running it by hand builds and keeps the result as a workflow artifact. Pushing a tag builds and publishes a release
+under that tag with three files:
+
+- `untrunc.exe`
+- `SHA256SUMS.txt`
+- `BUILD-INFO.txt`: the untrunc commit, FFmpeg tarball, script hash and toolchain package versions it was built with
+
+A release is never replaced: a new build gets a new tag, and Viewer 9 moves to it by changing the URL and SHA-256 in
+`tools/untrunc/untrunc.props`.
+
+## Building it yourself
+
+The build is reproducible: the same script built with the package versions in a release's `BUILD-INFO.txt` gives the
+same bytes. A different toolchain gives a different SHA-256 from the same source, because the compiler and C runtime
+are part of the exe.
+
+1. Install [MSYS2](https://www.msys2.org), then in its **UCRT64** shell:
+   `pacman -S --needed make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf`
+2. `bash build-untrunc.sh out`
+
+## Moving to a newer untrunc or FFmpeg
+
+Change the pins at the top of `build-untrunc.sh` (`UNTRUNC_COMMIT`, `FF_VER`, `FF_SHA256`), run the workflow by hand,
+test the artifact with Viewer 9's Media Repair, then tag. untrunc's README warns that FFmpeg releases after 9.1 can
+change an internal structure it relies on (`src/ff_internal.h`), so move FFmpeg past 9.1 only with an untrunc commit
+that supports it.

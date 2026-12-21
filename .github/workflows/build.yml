@@ -1,0 +1,73 @@
+# Builds untrunc.exe with build-untrunc.sh on a clean Windows runner. Run by hand to test a change; push a tag to
+# build and publish a release with untrunc.exe, SHA256SUMS.txt and BUILD-INFO.txt.
+# The build runs third-party build scripts (untrunc's Makefile, FFmpeg's configure), so it has a read-only token;
+# only the release job, which runs nothing but gh, can write.
+name: Build untrunc
+
+on:
+  push:
+    tags: ['*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make git
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build
+        shell: msys2 {0}
+        run: bash build-untrunc.sh out "$RUNNER_TEMP/work"
+      - name: Check it runs and is one file
+        shell: msys2 {0}
+        run: |
+          out/untrunc.exe -V
+          if objdump -p out/untrunc.exe | grep -i "DLL Name" | grep -iv -e bcrypt -e kernel32 -e shell32 -e user32 -e api-ms-win-crt; then
+            echo "untrunc.exe imports a DLL Windows does not have" >&2; exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: untrunc
+          path: out/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: untrunc
+          path: out
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo "untrunc.exe for JAVS Viewer 9's Media Repair, built by this repository's workflow from \`build-untrunc.sh\` at this tag."
+            echo
+            echo '```'
+            cat out/BUILD-INFO.txt
+            echo
+            cat out/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "untrunc is GPL-2.0 (https://github.com/anthwlock/untrunc). FFmpeg is linked in, configured without GPL parts, so it is LGPL-2.1-or-later. The source is the untrunc commit and FFmpeg tarball above, built by \`build-untrunc.sh\`."
+          } > notes.md
+          gh release create "$TAG" out/untrunc.exe out/SHA256SUMS.txt out/BUILD-INFO.txt \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md

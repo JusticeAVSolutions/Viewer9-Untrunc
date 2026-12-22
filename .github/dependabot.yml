@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions in this repo's workflows current: one grouped PR a month at most. The actions are pinned by
+# commit, and Dependabot moves the commit and its version comment together. untrunc and FFmpeg are pinned in
+# build-untrunc.sh, which Dependabot cannot read; check-updates.yml watches those.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

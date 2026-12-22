@@ -50,7 +50,21 @@ differ from it. Viewer 9's `tools/untrunc/README.md` says how to test it with Me
 untrunc's README warns that FFmpeg releases after 9.1 can change an internal structure it relies on
 (`src/ff_internal.h`), so move FFmpeg past 9.1 only with an untrunc commit that supports it.
 
+## Keeping up to date
+
+Dependabot cannot read the pins in `build-untrunc.sh`, so two things watch them instead:
+
+- [`.github/workflows/check-updates.yml`](.github/workflows/check-updates.yml) runs every Monday. It opens an issue
+  here when FFmpeg has a release newer than the pin, saying whether gyan.dev has published it for Viewer 9's own
+  `ffmpeg.exe`, or when untrunc has commits after the pinned one. It opens one issue per finding and never repeats
+  it, even once closed. It changes nothing: moving to a new build is still the steps above.
+- [`.github/dependabot.yml`](.github/dependabot.yml) opens at most one PR a month to move the GitHub Actions the
+  workflows use.
+
+GitHub turns off a public repository's scheduled workflows after 60 days with no activity, such as a commit. Turn it
+back on from the workflow's page under Actions. Merging a Dependabot PR counts as activity.
+
 ## License
 
-JAVS's build script and workflow in this repository are licensed under the GNU General Public License, version 2: see
+JAVS's build script and workflows in this repository are licensed under the GNU General Public License, version 2: see
 [`LICENSE`](LICENSE). untrunc and FFmpeg keep their own licenses, which ship with every release as described above.

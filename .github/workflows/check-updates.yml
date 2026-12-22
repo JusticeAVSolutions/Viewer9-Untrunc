@@ -9,7 +9,8 @@
 # - "FFmpeg X released": the newest point release in the pinned series (9.1.x), and separately the newest release
 #   overall, so a newer series untrunc cannot use yet never hides a point release it can.
 # - "gyan.dev published FFmpeg X": the newest build Viewer 9's ffmpeg.exe could move to.
-# - "untrunc has commits after X": named by the pinned commit, so it is raised once per pin.
+# - "untrunc has a new commit, X": named by untrunc's latest commit, so each new commit raises its own issue and the
+#   commit that FFmpeg's next series waits for is never hidden behind one already closed.
 name: Check for updates
 
 on:
@@ -96,7 +97,7 @@ jobs:
             echo "gyan.dev: nothing newer than $FF_VER"
           fi
 
-          # untrunc: its default branch against the pinned commit.
+          # untrunc: its default branch against the pinned commit, raised for each new latest commit.
           HEAD_SHA=$(git ls-remote https://github.com/anthwlock/untrunc.git HEAD | cut -f1)
           [[ $HEAD_SHA =~ ^[0-9a-f]{40}$ ]] || { echo "could not read untrunc's latest commit" >&2; exit 1; }
           if [ "$HEAD_SHA" != "$UNTRUNC_COMMIT" ]; then
@@ -105,9 +106,9 @@ jobs:
               echo
               echo "What changed: https://github.com/anthwlock/untrunc/compare/$UNTRUNC_COMMIT...$HEAD_SHA"
               echo
-              echo "Move only for a fix Media Repair needs, or one that FFmpeg's next release needs, and test the new build with Media Repair before Viewer 9 pins it. This issue stays the only one for this pin, however many more commits land."
+              echo "Move only for a fix Media Repair needs, or one that FFmpeg's next release needs, and test the new build with Media Repair before Viewer 9 pins it. Each later commit opens its own issue, so this one can be closed once looked at."
             } > body.md
-            open_issue "untrunc has commits after ${UNTRUNC_COMMIT:0:7}"
+            open_issue "untrunc has a new commit, ${HEAD_SHA:0:7}"
           else
             echo "untrunc: the pin is the latest commit"
           fi

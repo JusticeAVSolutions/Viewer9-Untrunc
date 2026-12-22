@@ -56,9 +56,9 @@ Dependabot cannot read the pins in `build-untrunc.sh`, so two things watch them 
 
 - [`.github/workflows/check-updates.yml`](.github/workflows/check-updates.yml) runs every Monday and opens an issue
   here for each of these: a newer FFmpeg point release in the pinned series; a newer FFmpeg series, raised
-  separately so it never hides a point release; a newer gyan.dev build for Viewer 9's own `ffmpeg.exe`; and untrunc
-  commits after the pinned one. Each is raised once and never again, even once closed. It changes nothing: moving
-  to a new build is still the steps above.
+  separately so it never hides a point release; a newer gyan.dev build for Viewer 9's own `ffmpeg.exe`; and each new
+  untrunc commit after the pinned one. Each is raised once and never again, even once closed. It changes nothing:
+  moving to a new build is still the steps above.
 - [`.github/dependabot.yml`](.github/dependabot.yml) opens at most one PR a month to move the GitHub Actions the
   workflows use.
 

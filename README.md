@@ -49,3 +49,8 @@ differ from it. Viewer 9's `tools/untrunc/README.md` says how to test it with Me
 
 untrunc's README warns that FFmpeg releases after 9.1 can change an internal structure it relies on
 (`src/ff_internal.h`), so move FFmpeg past 9.1 only with an untrunc commit that supports it.
+
+## License
+
+JAVS's build script and workflow in this repository are licensed under the GNU General Public License, version 2: see
+[`LICENSE`](LICENSE). untrunc and FFmpeg keep their own licenses, which ship with every release as described above.

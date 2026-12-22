@@ -77,7 +77,7 @@ jobs:
               echo
               echo "To rebuild untrunc, follow \"Moving to a newer untrunc or FFmpeg\" in this repo's README. A separate issue says when gyan.dev publishes a build for Viewer 9's own \`ffmpeg.exe\`."
             } > body.md
-            open_issue "FFmpeg $V released (pinned: $FF_VER)"
+            open_issue "FFmpeg $V released"
           done
           [ -n "$RAISED_FF" ] || echo "FFmpeg: $FF_VER is the newest release"
 

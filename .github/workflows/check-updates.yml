@@ -2,11 +2,14 @@
 # when one has. It builds nothing and changes nothing: a new untrunc.exe still has to be built by a tag, tested with
 # Media Repair and pinned in Viewer 9 by hand (Viewer 9's tools/untrunc/README.md).
 #
-# FFmpeg's issue also says whether gyan.dev has published that release, since Viewer 9's own ffmpeg.exe comes from
-# there. That pin is in Viewer 9's private repo, so this check measures both against this repo's FFmpeg pin.
+# It also says when gyan.dev publishes a newer FFmpeg build, since Viewer 9's own ffmpeg.exe comes from there. That
+# pin is in Viewer 9's private repo, so this check measures it against this repo's FFmpeg pin.
 #
-# One issue per finding, never repeated: an FFmpeg issue is named by the new release, an untrunc issue by the pinned
-# commit it is newer than. Closing an issue without moving the pin keeps it quiet until something newer appears.
+# Each finding is raised once, as an issue with its own title, and never again, even once closed:
+# - "FFmpeg X released": the newest point release in the pinned series (9.1.x), and separately the newest release
+#   overall, so a newer series untrunc cannot use yet never hides a point release it can.
+# - "gyan.dev published FFmpeg X": the newest build Viewer 9's ffmpeg.exe could move to.
+# - "untrunc has commits after X": named by the pinned commit, so it is raised once per pin.
 name: Check for updates
 
 on:
@@ -37,46 +40,60 @@ jobs:
           [[ $FF_VER =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "could not read FF_VER from build-untrunc.sh" >&2; exit 1; }
           echo "pins: untrunc $UNTRUNC_COMMIT, FFmpeg $FF_VER"
 
-          # Opens the issue unless one with this exact title exists, open or closed.
+          # Every issue title raised so far, open or closed. Read once, up front, so a failed read stops the run instead
+          # of looking like "not raised yet" and opening duplicates.
+          RAISED=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 1000 --json title --jq '.[].title')
           open_issue() {
-            if gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "in:title \"$1\"" --json title --jq '.[].title' \
-                | grep -Fqx -- "$1"; then
+            if grep -Fqx -- "$1" <<< "$RAISED"; then
               echo "already raised: $1"
             else
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$1" --body-file body.md
             fi
           }
+          # Version tags only (digits and dots), so nothing else from upstream reaches an issue.
+          versions() { grep -E '^[0-9]+(\.[0-9]+)+$' | sort -V || true; }
+          newer() { [ "$1" != "$FF_VER" ] && [ "$(printf '%s\n' "$FF_VER" "$1" | sort -V | tail -1)" = "$1" ]; }
 
-          # FFmpeg: release tags look like n9.1 or n9.1.1. Only those, so nothing else from upstream reaches the issue.
-          TAGS=$(git ls-remote --tags https://github.com/FFmpeg/FFmpeg.git 'n*' | sed 's#.*refs/tags/n##' \
-            | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -V)
+          # FFmpeg: release tags look like n9.1 or n9.1.1.
+          TAGS=$(git ls-remote --tags https://github.com/FFmpeg/FFmpeg.git 'n*' | sed 's#.*refs/tags/n##' | versions)
           [ -n "$TAGS" ] || { echo "found no FFmpeg release tags" >&2; exit 1; }
           SERIES=$(echo "$FF_VER" | cut -d. -f1,2)
-          NEWEST=$(echo "$TAGS" | tail -1)
-          NEWEST_POINT=$(echo "$TAGS" | grep -E "^${SERIES//./\\.}(\.|$)" | tail -1 || true)
-          newer() { [ "$1" != "$FF_VER" ] && [ "$(printf '%s\n' "$FF_VER" "$1" | sort -V | tail -1)" = "$1" ]; }
-          if newer "$NEWEST"; then
-            GYAN=$(gh api repos/GyanD/codexffmpeg/releases --jq '.[].tag_name' | grep -Fx -- "$NEWEST" || true)
+          NEWEST_POINT=$(grep -E "^${SERIES//./\\.}(\.|$)" <<< "$TAGS" | tail -1 || true)
+          NEWEST=$(tail -1 <<< "$TAGS")
+          RAISED_FF=""
+          for V in $NEWEST_POINT $NEWEST; do
+            if ! newer "$V" || [ "$V" = "$RAISED_FF" ]; then continue; fi
+            RAISED_FF=$V
             {
-              echo "FFmpeg $NEWEST has been released. \`build-untrunc.sh\` pins $FF_VER."
+              echo "FFmpeg $V has been released. \`build-untrunc.sh\` pins $FF_VER."
               echo
-              if [ -n "$NEWEST_POINT" ] && newer "$NEWEST_POINT" && [ "$NEWEST_POINT" != "$NEWEST" ]; then
-                echo "- The newest $SERIES point release is $NEWEST_POINT, the smallest step from the pin."
-              fi
-              echo "- untrunc reaches into FFmpeg's internals (\`src/ff_internal.h\`), which can change between releases. Before moving FFmpeg, check that the untrunc commit supports the new release."
-              if [ -n "$GYAN" ]; then
-                echo "- gyan.dev has published $NEWEST (https://github.com/GyanD/codexffmpeg/releases/tag/$NEWEST), so Viewer 9's \`ffmpeg.exe\` can move too. Viewer 9's \`tools/ffmpeg/README.md\` says how."
+              if [ "$(echo "$V" | cut -d. -f1,2)" = "$SERIES" ]; then
+                echo "It is a point release of the pinned $SERIES series, the smallest step from the pin."
               else
-                echo "- gyan.dev has not published $NEWEST yet, and Viewer 9's \`ffmpeg.exe\` comes from there."
+                echo "It is a newer series than the pinned $SERIES. untrunc reaches into FFmpeg's internals (\`src/ff_internal.h\`), which can change between releases, so check that the untrunc commit supports it before moving."
               fi
               echo
               echo "Security fixes in each release: https://ffmpeg.org/security.html"
               echo
-              echo "To rebuild untrunc, follow \"Moving to a newer untrunc or FFmpeg\" in this repo's README."
+              echo "To rebuild untrunc, follow \"Moving to a newer untrunc or FFmpeg\" in this repo's README. A separate issue says when gyan.dev publishes a build for Viewer 9's own \`ffmpeg.exe\`."
             } > body.md
-            open_issue "FFmpeg $NEWEST released (pinned: $FF_VER)"
+            open_issue "FFmpeg $V released (pinned: $FF_VER)"
+          done
+          [ -n "$RAISED_FF" ] || echo "FFmpeg: $FF_VER is the newest release"
+
+          # gyan.dev, where Viewer 9's ffmpeg.exe comes from. A failed API call stops the run rather than reading as
+          # "nothing published".
+          GYAN_TAGS=$(gh api repos/GyanD/codexffmpeg/releases --jq '.[].tag_name')
+          GYAN=$(versions <<< "$GYAN_TAGS" | tail -1)
+          if [ -n "$GYAN" ] && newer "$GYAN"; then
+            {
+              echo "gyan.dev has published FFmpeg $GYAN: https://github.com/GyanD/codexffmpeg/releases/tag/$GYAN"
+              echo
+              echo "Viewer 9's \`ffmpeg.exe\` comes from there, so it can move to $GYAN. Viewer 9's \`tools/ffmpeg/README.md\` says how. This check compares against this repo's FFmpeg pin, $FF_VER; if Viewer 9 has already moved, close this."
+            } > body.md
+            open_issue "gyan.dev published FFmpeg $GYAN"
           else
-            echo "FFmpeg: $FF_VER is the newest release"
+            echo "gyan.dev: nothing newer than $FF_VER"
           fi
 
           # untrunc: its default branch against the pinned commit.

@@ -54,10 +54,11 @@ untrunc's README warns that FFmpeg releases after 9.1 can change an internal str
 
 Dependabot cannot read the pins in `build-untrunc.sh`, so two things watch them instead:
 
-- [`.github/workflows/check-updates.yml`](.github/workflows/check-updates.yml) runs every Monday. It opens an issue
-  here when FFmpeg has a release newer than the pin, saying whether gyan.dev has published it for Viewer 9's own
-  `ffmpeg.exe`, or when untrunc has commits after the pinned one. It opens one issue per finding and never repeats
-  it, even once closed. It changes nothing: moving to a new build is still the steps above.
+- [`.github/workflows/check-updates.yml`](.github/workflows/check-updates.yml) runs every Monday and opens an issue
+  here for each of these: a newer FFmpeg point release in the pinned series; a newer FFmpeg series, raised
+  separately so it never hides a point release; a newer gyan.dev build for Viewer 9's own `ffmpeg.exe`; and untrunc
+  commits after the pinned one. Each is raised once and never again, even once closed. It changes nothing: moving
+  to a new build is still the steps above.
 - [`.github/dependabot.yml`](.github/dependabot.yml) opens at most one PR a month to move the GitHub Actions the
   workflows use.
 
